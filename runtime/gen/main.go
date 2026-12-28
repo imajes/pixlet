@@ -18,6 +18,7 @@ import (
 	"path"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"text/template"
 
@@ -168,6 +169,16 @@ func newGeneratedAttribute(pkg Package, t Type, typ reflect.Type, field reflect.
 
 	if result.StarlarkName == "" {
 		result.StarlarkName = strings.ToLower(field.Name)
+	}
+
+	// Set the default before UnpackArgs so an explicit zero stays distinct
+	// from an omitted optional argument. Only accept integer literals.
+	if raw, ok := field.Tag.Lookup("starlark_default"); ok {
+		n, err := strconv.ParseInt(raw, 10, 32)
+		if err != nil || field.Type != reflect.TypeFor[int32]() || result.IsRequired || result.IsReadOnly {
+			return nil, fmt.Errorf("%s.%s: expected an optional int32 with an integer default", typ.Name(), field.Name)
+		}
+		result.DefaultValue = fmt.Sprintf("starlark.MakeInt(%d)", n)
 	}
 
 	return result, nil

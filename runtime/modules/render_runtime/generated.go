@@ -24,6 +24,7 @@ func newWidgets() starlark.StringDict {
 		"Circle":      starlark.NewBuiltin("Circle", newCircle),
 		"Column":      starlark.NewBuiltin("Column", newColumn),
 		"Emoji":       starlark.NewBuiltin("Emoji", newEmoji),
+		"FidoText":    starlark.NewBuiltin("FidoText", newFidoText),
 		"Image":       starlark.NewBuiltin("Image", newImage),
 		"Line":        starlark.NewBuiltin("Line", newLine),
 		"Marquee":     starlark.NewBuiltin("Marquee", newMarquee),
@@ -956,6 +957,184 @@ func emojiFrameCount(
 	}
 
 	w := b.Receiver().(*Emoji)
+	count := w.FrameCount(r)
+
+	return starlark.MakeInt(count), nil
+}
+
+type FidoText struct {
+	render.FidoText
+
+	starlarkColor starlark.Value
+}
+
+func newFidoText(
+	thread *starlark.Thread,
+	_ *starlark.Builtin,
+	args starlark.Tuple,
+	kwargs []starlark.Tuple,
+) (starlark.Value, error) {
+	var (
+		content starlark.String
+		width   starlark.Int   = starlark.MakeInt(64)
+		height  starlark.Int   = starlark.MakeInt(32)
+		page    starlark.Int   = starlark.MakeInt(1)
+		color   starlark.Value = starlark.None
+	)
+
+	if err := starlark.UnpackArgs(
+		"FidoText",
+		args, kwargs,
+		"content", &content,
+		"width?", &width,
+		"height?", &height,
+		"page?", &page,
+		"color?", &color,
+	); err != nil {
+		return nil, fmt.Errorf("unpacking arguments for FidoText: %s", err)
+	}
+
+	w := &FidoText{}
+
+	w.Content = content.GoString()
+
+	if val, err := starlark.AsInt32(width); err == nil {
+		w.Width = int32(val)
+	} else {
+		return nil, err
+	}
+
+	if val, err := starlark.AsInt32(height); err == nil {
+		w.Height = int32(val)
+	} else {
+		return nil, err
+	}
+
+	if val, err := starlark.AsInt32(page); err == nil {
+		w.Page = int32(val)
+	} else {
+		return nil, err
+	}
+
+	w.starlarkColor = color
+	if color != starlark.None {
+		c, err := colorutil.Parse(color)
+		if err != nil {
+			return nil, fmt.Errorf("parsing color %s: %w", color, err)
+		}
+		if c != nil {
+			w.Color = c
+		}
+	}
+
+	if err := w.Init(thread); err != nil {
+		return nil, err
+	}
+
+	return w, nil
+}
+
+func (w *FidoText) AsRenderWidget() render.Widget {
+	return &w.FidoText
+}
+
+func (w *FidoText) AttrNames() []string {
+	return []string{
+		"content",
+		"width",
+		"height",
+		"page",
+		"color",
+		"num_pages",
+	}
+}
+
+func (w *FidoText) Attr(name string) (starlark.Value, error) {
+	switch name {
+	case "content":
+		return starlark.String(w.Content), nil
+	case "width":
+		return starlark.MakeInt(int(w.Width)), nil
+	case "height":
+		return starlark.MakeInt(int(w.Height)), nil
+	case "page":
+		return starlark.MakeInt(int(w.Page)), nil
+	case "color":
+		return w.starlarkColor, nil
+	case "num_pages":
+		return starlark.MakeInt(int(w.NumPages)), nil
+	case "size":
+		return starlark.NewBuiltin("size", fidotextSize).BindReceiver(w), nil
+	case "frame_count":
+		return starlark.NewBuiltin("frame_count", fidotextFrameCount).BindReceiver(w), nil
+	default:
+		return nil, nil
+	}
+}
+
+func (w *FidoText) String() string       { return "FidoText(...)" }
+func (w *FidoText) Type() string         { return "FidoText" }
+func (w *FidoText) Freeze()              {}
+func (w *FidoText) Truth() starlark.Bool { return true }
+
+func (w *FidoText) Hash() (uint32, error) {
+	sum, err := hashstructure.Hash(w, nil)
+	return uint32(sum), err
+}
+
+func fidotextSize(
+	thread *starlark.Thread,
+	b *starlark.Builtin,
+	args starlark.Tuple,
+	kwargs []starlark.Tuple) (starlark.Value, error) {
+	w := b.Receiver().(*FidoText)
+	width, height := w.Size()
+
+	return starlark.Tuple([]starlark.Value{
+		starlark.MakeInt(width),
+		starlark.MakeInt(height),
+	}), nil
+}
+
+func fidotextFrameCount(
+	thread *starlark.Thread,
+	b *starlark.Builtin,
+	args starlark.Tuple,
+	kwargs []starlark.Tuple) (starlark.Value, error) {
+	var (
+		bounds starlark.Tuple
+	)
+
+	if err := starlark.UnpackArgs(
+		"frame_count",
+		args, kwargs,
+		"bounds?", &bounds,
+	); err != nil {
+		return nil, fmt.Errorf("unpacking arguments for frame_count: %s", err)
+	}
+
+	r := image.Rect(0, 0, 64, 32)
+	if bounds != nil && bounds.Len() == 4 {
+		x0, err := starlark.AsInt32(bounds.Index(0))
+		if err != nil {
+			return nil, fmt.Errorf("bounds[0] is not a number: %s", err)
+		}
+		y0, err := starlark.AsInt32(bounds.Index(1))
+		if err != nil {
+			return nil, fmt.Errorf("bounds[1] is not a number: %s", err)
+		}
+		x1, err := starlark.AsInt32(bounds.Index(2))
+		if err != nil {
+			return nil, fmt.Errorf("bounds[2] is not a number: %s", err)
+		}
+		y1, err := starlark.AsInt32(bounds.Index(3))
+		if err != nil {
+			return nil, fmt.Errorf("bounds[3] is not a number: %s", err)
+		}
+		r = image.Rect(x0, y0, x1, y1)
+	}
+
+	w := b.Receiver().(*FidoText)
 	count := w.FrameCount(r)
 
 	return starlark.MakeInt(count), nil

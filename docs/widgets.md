@@ -236,6 +236,23 @@ render.Emoji(emoji="😀", height=32) # Large smiley face
 ```
 ![](img/widget_Emoji_0.gif)
 
+## FidoText
+FidoText fits a message into a fixed pixel box using Fido Six. It keeps
+whole words together, adjusts pair and word spacing, chooses the form of
+r from the next character and lowers descenders when the final grid is clear.
+The background is transparent. Use num_pages to build an animation or
+choose a page yourself. See [Fido Six](fido-six.md) for examples.
+
+#### Attributes
+| Name | Type | Description | Required |
+| --- | --- | --- | --- |
+| `content` | `str` | Message of 1–200 printable ASCII characters. Each word must fit the width. | **Y** |
+| `width` | `int` | Width in pixels (1–256, default 64) | N |
+| `height` | `int` | Height in pixels (6–128, default 32) | N |
+| `page` | `int` | One-based page to draw (defaults to the first page) | N |
+| `color` | `color` | Foreground color, white by default | N |
+| `num_pages` | `int` | Total number of pages after fitting (read-only) | N |
+
 ## Image
 Image renders the binary image data passed via `src`. Supported
 formats include PNG, JPEG, GIF, and SVG.

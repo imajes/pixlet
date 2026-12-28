@@ -29,6 +29,7 @@ var Packages = []Package{
 			reflect.ValueOf(new(render.Circle)),
 			reflect.ValueOf(new(render.Column)),
 			reflect.ValueOf(new(render.Emoji)),
+			reflect.ValueOf(new(render.FidoText)),
 			reflect.ValueOf(new(render.Image)),
 			reflect.ValueOf(new(render.Line)),
 			reflect.ValueOf(new(render.Marquee)),
